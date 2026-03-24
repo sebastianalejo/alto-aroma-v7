@@ -346,18 +346,18 @@ endif; ?>
             <div class="animate-fade-up animate-delay-2"
                  style="position:relative;">
                 <?php
-$about_img = get_theme_mod('alto_about_image', '');
+$about_img = get_theme_mod('alto_about_image', get_template_directory_uri() . '/assets/logo.jpeg');
 if ($about_img):
 ?>
                     <img src="<?php echo esc_url($about_img); ?>"
                          alt="<?php esc_attr_e('Perfumería árabe tradicional', 'alto-aroma'); ?>"
-                         style="width:100%;aspect-ratio:4/5;object-fit:cover;border:1px solid var(--color-black-border);"
+                         style="width:100%;aspect-ratio:4/3.5;object-fit:cover;border:1px solid var(--color-black-border);"
                          loading="lazy">
                 <?php
 else: ?>
                     <!-- Placeholder ornamental -->
                     <div style="
-                        width:100%; aspect-ratio:4/5;
+                        width:100%; aspect-ratio:4/3.5;
                         background:var(--color-black-card);
                         border:1px solid var(--color-black-border);
                         display:flex; align-items:center; justify-content:center;

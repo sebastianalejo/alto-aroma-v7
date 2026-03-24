@@ -561,6 +561,81 @@ if ( class_exists( 'WooCommerce' ) ) {
         }
     }
     add_filter( 'pre_option_woocommerce_enable_myaccount_registration', 'alto_aroma_force_myaccount_registration' );
+
+    /**
+     * Envía email de bienvenida cuando se registra un usuario.
+     */
+    if ( ! function_exists( 'alto_aroma_send_welcome_email' ) ) {
+        function alto_aroma_send_welcome_email( $user_id ) {
+            $user = get_user_by( 'id', $user_id );
+            if ( ! $user ) {
+                return;
+            }
+
+            $to      = $user->user_email;
+            $site    = get_bloginfo( 'name' );
+            $subject = sprintf( __( '¡Bienvenido a %s!', 'alto-aroma' ), $site );
+
+            $headers = [ 'Content-Type: text/html; charset=UTF-8' ];
+
+            $body = sprintf(
+                '
+                <html style="font-family: Arial, sans-serif; background: #0a0a0a; color: #fff; padding: 20px;">
+                <body style="max-width: 600px; margin: 0 auto; background: #1a1a1a; padding: 30px; border: 1px solid #c9a84c;">
+                    <div style="text-align: center; margin-bottom: 30px;">
+                        <h1 style="color: #c9a84c; font-size: 28px; margin: 0;">%s</h1>
+                        <p style="color: #999; font-size: 14px; margin: 5px 0;">Perfumería Árabe Premium</p>
+                    </div>
+
+                    <h2 style="color: #c9a84c; font-size: 20px; margin-bottom: 15px;">¡%s, bienvenido a nuestra comunidad!</h2>
+
+                    <p style="color: #ddd; line-height: 1.6; margin-bottom: 15px;">
+                        Tu cuenta ha sido creada exitosamente. Ahora puedes acceder a:
+                    </p>
+
+                    <ul style="color: #ddd; margin: 20px 0; padding-left: 20px; line-height: 1.8;">
+                        <li><strong>Tu historial de compras</strong> - Accede a todos tus pedidos y rastreo</li>
+                        <li><strong>Direcciones guardadas</strong> - Gestiona tus direcciones de envío</li>
+                        <li><strong>Preferencias de account</strong> - Actualiza tu información personal</li>
+                        <li><strong>Quiz de aromas</strong> - Encuentra tu fragancia perfecta</li>
+                        <li><strong>Ofertas exclusivas</strong> - Acceso a descuentos solo para miembros</li>
+                    </ul>
+
+                    <p style="color: #ddd; line-height: 1.6; margin-bottom: 20px;">
+                        <strong>Próximo paso:</strong> Se enviará un enlace a tu dirección de correo electrónico para establecer una nueva contraseña.
+                    </p>
+
+                    <div style="text-align: center; margin-top: 30px;">
+                        <a href="%s/mi-cuenta" style="display: inline-block; background: #c9a84c; color: #000; padding: 12px 30px; text-decoration: none; font-weight: bold; border-radius: 4px; margin-bottom: 15px;">
+                            Acceder a mi cuenta
+                        </a>
+                        <br>
+                        <a href="%s" style="display: inline-block; background: rgba(201, 168, 76, 0.3); color: #c9a84c; padding: 10px 25px; text-decoration: none; font-size: 13px; border: 1px solid #c9a84c; border-radius: 4px; margin-top: 10px;">
+                            Establecer contraseña
+                        </a>
+                    </div>
+
+                    <hr style="border: none; border-top: 1px solid #444; margin: 30px 0;">
+
+                    <p style="color: #999; font-size: 12px; text-align: center;">
+                        © %d %s. Todos los derechos reservados.<br>
+                        Perfumería Árabe Premium | Lima, Perú
+                    </p>
+                </body>
+                </html>
+                ',
+                esc_html( $site ),
+                esc_html( $user->first_name ? $user->first_name : $user->user_login ),
+                esc_url( home_url() ),
+                esc_url( wp_lostpassword_url() ),
+                gmdate( 'Y' ),
+                esc_html( $site )
+            );
+
+            wp_mail( $to, $subject, $body, $headers );
+        }
+    }
+    add_action( 'user_register', 'alto_aroma_send_welcome_email' );
 }
 
 // =============================================================================
@@ -728,6 +803,24 @@ if ( ! function_exists( 'alto_aroma_customize_register' ) ) {
             'type'    => 'url',
         ] );
 
+        // Nosotros — Imagen (Tradicion y Excelencia)
+        $wp_customize->add_setting( 'alto_about_image', [
+            'default'           => '',
+            'sanitize_callback' => 'esc_url_raw',
+        ] );
+        $wp_customize->add_control(
+            new WP_Customize_Image_Control(
+                $wp_customize,
+                'alto_about_image',
+                [
+                    'label'       => __( 'Nosotros — Imagen', 'alto-aroma' ),
+                    'description' => __( 'Imagen de la seccion Acerca de nosotros (reemplaza el placeholder Tradicion y Excelencia).', 'alto-aroma' ),
+                    'section'     => 'alto_aroma_options',
+                    'settings'    => 'alto_about_image',
+                ]
+            )
+        );
+
         // Google Analytics ID
         $wp_customize->add_setting( 'alto_google_analytics_id', [
             'default'           => '',
@@ -758,6 +851,43 @@ if ( ! function_exists( 'alto_aroma_customize_register' ) ) {
             'label'   => __( 'Email de contacto', 'alto-aroma' ),
             'section' => 'alto_aroma_options',
             'type'    => 'email',
+        ] );
+
+        // Fragancia de la Semana (Producto Estrella)
+        $products = [];
+        if ( function_exists( 'wc_get_products' ) ) {
+            $wc_products = wc_get_products( [ 'limit' => 500, 'return' => 'objects' ] );
+            foreach ( $wc_products as $product ) {
+                $products[ $product->get_id() ] = $product->get_name();
+            }
+        }
+        asort( $products );
+        $products = [ '' => __( '— Seleccionar una fragancia —', 'alto-aroma' ) ] + $products;
+
+        $wp_customize->add_setting( 'alto_star_product_id', [
+            'default'           => '',
+            'sanitize_callback' => 'absint',
+        ] );
+        $wp_customize->add_control( 'alto_star_product_id', [
+            'label'       => __( 'Fragancia de la Semana', 'alto-aroma' ),
+            'description' => __( 'Selecciona qué producto se mostrará como estrella/destacado en la portada.', 'alto-aroma' ),
+            'section'     => 'alto_aroma_options',
+            'type'        => 'select',
+            'choices'     => $products,
+        ] );
+
+        // Instrucción para productos destacados
+        $wp_customize->add_setting( 'alto_featured_info', [
+            'default'           => '',
+            'sanitize_callback' => 'sanitize_text_field',
+        ] );
+        $wp_customize->add_control( 'alto_featured_info', [
+            'label'       => __( 'Fragancias Destacadas', 'alto-aroma' ),
+            'description' => sprintf(
+                __( 'Para seleccionar productos destacados, ve a <strong>Productos</strong> → marca los que desees → scroll derecha → Visibilidad: <strong>Mostrado</strong> con checkmark <strong>Destacado ✓</strong>. Guarda cambios. Solo se muestran productos marcados como destacados.', 'alto-aroma' )
+            ),
+            'section'     => 'alto_aroma_options',
+            'type'        => 'hidden',
         ] );
 
         // Redes sociales

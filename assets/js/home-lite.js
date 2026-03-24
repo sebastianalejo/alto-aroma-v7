@@ -314,62 +314,99 @@
         if (!carousel) return;
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-        let autoplayId = null;
+        const originalCards = Array.from(carousel.querySelectorAll(':scope > .product-card'));
+        if (originalCards.length < 2) return;
 
-        const getStepWidth = function () {
-            const card = carousel.querySelector('.product-card');
-            if (!card) return 0;
+        carousel.classList.add('is-looping');
 
+        originalCards.forEach(function (card) {
+            const clone = card.cloneNode(true);
+            clone.setAttribute('aria-hidden', 'true');
+            clone.querySelectorAll('a, button, input, select, textarea, [tabindex]').forEach(function (focusable) {
+                focusable.setAttribute('tabindex', '-1');
+            });
+            carousel.appendChild(clone);
+        });
+
+        let isPaused = false;
+        let rafId = null;
+        let lastTs = 0;
+        let loopWidth = 0;
+        const speedPxPerSec = 72;
+
+        const computeLoopWidth = function () {
             const styles = window.getComputedStyle(carousel);
-            const gap = parseFloat(styles.columnGap || styles.gap || '16') || 16;
-            return card.getBoundingClientRect().width + gap;
+            const gap = parseFloat(styles.columnGap || styles.gap || '0') || 0;
+
+            loopWidth = originalCards.reduce(function (total, card, index) {
+                const width = card.getBoundingClientRect().width;
+                const trailingGap = index < originalCards.length - 1 ? gap : 0;
+                return total + width + trailingGap;
+            }, 0);
+
+            if (loopWidth > 0) {
+                carousel.scrollLeft = carousel.scrollLeft % loopWidth;
+            }
         };
 
-        const step = function () {
-            const stepWidth = getStepWidth();
-            if (!stepWidth) return;
-
-            const maxScrollLeft = carousel.scrollWidth - carousel.clientWidth - 2;
-            if (carousel.scrollLeft >= maxScrollLeft) {
-                carousel.scrollTo({ left: 0, behavior: 'smooth' });
-                return;
+        const tick = function (ts) {
+            if (!lastTs) {
+                lastTs = ts;
             }
 
-            carousel.scrollBy({ left: stepWidth, behavior: 'smooth' });
+            const delta = (ts - lastTs) / 1000;
+            lastTs = ts;
+
+            if (!isPaused && loopWidth > 0) {
+                carousel.scrollLeft += speedPxPerSec * delta;
+
+                if (carousel.scrollLeft >= loopWidth) {
+                    carousel.scrollLeft -= loopWidth;
+                }
+            }
+
+            rafId = window.requestAnimationFrame(tick);
         };
 
-        const stopAutoplay = function () {
-            if (!autoplayId) return;
-            window.clearInterval(autoplayId);
-            autoplayId = null;
+        const pause = function () {
+            isPaused = true;
         };
 
-        const startAutoplay = function () {
-            if (autoplayId) return;
-            autoplayId = window.setInterval(step, 3200);
+        const resume = function () {
+            isPaused = false;
+            lastTs = 0;
         };
 
         ['pointerdown', 'touchstart', 'mouseenter', 'focusin'].forEach(function (eventName) {
-            carousel.addEventListener(eventName, stopAutoplay, { passive: true });
+            carousel.addEventListener(eventName, pause, { passive: true });
         });
 
         ['pointerup', 'touchend', 'mouseleave', 'focusout'].forEach(function (eventName) {
-            carousel.addEventListener(eventName, startAutoplay, { passive: true });
+            carousel.addEventListener(eventName, resume, { passive: true });
         });
 
         document.addEventListener('visibilitychange', function () {
             if (document.hidden) {
-                stopAutoplay();
+                pause();
                 return;
             }
-            startAutoplay();
+            resume();
         });
 
         window.addEventListener('resize', function () {
-            startAutoplay();
+            computeLoopWidth();
+            resume();
         });
 
-        startAutoplay();
+        computeLoopWidth();
+        rafId = window.requestAnimationFrame(tick);
+
+        window.addEventListener('beforeunload', function () {
+            if (rafId) {
+                window.cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+        });
     }
 
     function initWishlistDeferred() {
@@ -416,6 +453,116 @@
             }
 
             saveWishlist(list);
+        });
+    }
+
+    function initScentQuizDeferred() {
+        const modal = document.getElementById('scent-quiz');
+        if (!modal || typeof altoAromaData === 'undefined') return;
+
+        const $modal = $(modal);
+        const $steps = $modal.find('.quiz-step');
+        const $progressBar = $modal.find('.js-quiz-progress');
+        const $resultsContainer = $modal.find('.js-quiz-results-container');
+        const $prevBtn = $modal.find('.js-quiz-prev');
+
+        if (!$steps.length) return;
+
+        let currentStep = 1;
+        let answers = {};
+
+        const updateUI = function () {
+            $steps.removeClass('active').filter('[data-step="' + currentStep + '"]').addClass('active');
+
+            const progress = ((currentStep - 1) / ($steps.length - 1)) * 100;
+            $progressBar.css('width', progress + '%');
+
+            $prevBtn.css('visibility', currentStep > 1 && currentStep < 5 ? 'visible' : 'hidden');
+        };
+
+        const fetchResults = function () {
+            $resultsContainer.html('<div class="qv-loader"><div class="spinner"></div></div>');
+
+            $.ajax({
+                url: altoAromaData.ajaxUrl,
+                type: 'POST',
+                data: {
+                    action: 'alto_aroma_quiz_recommendations',
+                    nonce: altoAromaData.nonce,
+                    ...answers
+                },
+                success: function (response) {
+                    if (response && response.success) {
+                        $resultsContainer.html(response.data.html);
+                        if (typeof window.initTooltips === 'function') {
+                            window.initTooltips();
+                        }
+                        return;
+                    }
+
+                    $resultsContainer.html('<p>Error al obtener recomendaciones.</p>');
+                },
+                error: function () {
+                    $resultsContainer.html('<p>Error al obtener recomendaciones.</p>');
+                }
+            });
+        };
+
+        const goToStep = function (step) {
+            currentStep = step;
+            updateUI();
+            if (currentStep === 5) {
+                fetchResults();
+            }
+        };
+
+        $(document).on('click', '.js-quiz-open', function () {
+            $modal.addClass('is-open').attr('aria-hidden', 'false');
+            document.body.style.overflow = 'hidden';
+            goToStep(1);
+            answers = {};
+            $modal.find('.quiz-option').removeClass('selected');
+        });
+
+        $(document).on('click', '.js-quiz-close', function () {
+            $modal.removeClass('is-open').attr('aria-hidden', 'true');
+            document.body.style.overflow = '';
+        });
+
+        $(document).on('click', '.js-quiz-opt', function () {
+            const $opt = $(this);
+            const $step = $opt.closest('.quiz-step');
+            const question = $step.data('question');
+            const value = $opt.data('value');
+
+            $step.find('.quiz-option').removeClass('selected');
+            $opt.addClass('selected');
+
+            answers[question] = value;
+
+            window.setTimeout(function () {
+                goToStep(currentStep + 1);
+            }, 300);
+        });
+
+        $prevBtn.on('click', function () {
+            if (currentStep > 1) {
+                goToStep(currentStep - 1);
+            }
+        });
+
+        $modal.on('click', function (e) {
+            if ($(e.target).is('.quiz-modal__overlay')) {
+                $modal.removeClass('is-open').attr('aria-hidden', 'true');
+                document.body.style.overflow = '';
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && $modal.hasClass('is-open')) {
+                $modal.removeClass('is-open').attr('aria-hidden', 'true');
+                document.body.style.overflow = '';
+            }
         });
     }
 
@@ -561,5 +708,6 @@
         onIdle(initWishlistDeferred);
         onIdle(initLogoDeferred);
         onIdle(initCartDrawerDeferred);
+        onIdle(initScentQuizDeferred);
     });
 })(jQuery);
