@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
 // 1. CONSTANTES DEL TEMA
 // =============================================================================
 if ( ! defined( 'ALTO_AROMA_VERSION' ) ) {
-    define( 'ALTO_AROMA_VERSION',   '1.0.4' );
+    define( 'ALTO_AROMA_VERSION',   '1.0.3' );
     define( 'ALTO_AROMA_DIR',       get_template_directory() );
     define( 'ALTO_AROMA_URI',       get_template_directory_uri() );
     define( 'ALTO_AROMA_ASSETS',    ALTO_AROMA_URI . '/assets' );
