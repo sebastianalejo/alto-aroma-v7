@@ -1,0 +1,78 @@
+/* ==========================================================================
+   ALTO AROMA - Main Stylesheet
+   ========================================================================== */
+
+/* --- 1. Reset & Global --- */
+
+html, body { overflow-x: hidden; cursor: auto; }
+img, svg, video { max-width: 100%; height: auto; }
+a, button, [role="button"], input[type="submit"], input[type="reset"], input[type="button"], summary { cursor: pointer; }
+
+/* --- 2. Layout & Containers --- */
+.container {
+    width: 100%;
+    padding-left: 20px;
+    padding-right: 20px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* Utilidades para ocultar elementos (ej. items de menú de WooCommerce) */
+.menu-hidden-item { display: none !important; }
+
+/* --- 3. WooCommerce (Forms & Columns) --- */
+/* Responsive: Apilado en móvil, columnas en desktop */
+.u-columns, .col2-set {
+    display: flex !important;
+    flex-wrap: wrap;
+    margin: 0 -15px;
+    width: auto !important;
+}
+.u-column1, .u-column2, .col-1, .col-2 {
+    flex: 0 0 100%;
+    max-width: 100%;
+    padding: 0 15px;
+    margin-bottom: 2rem;
+    box-sizing: border-box;
+}
+@media (min-width: 768px) {
+    .u-column1, .u-column2, .col-1, .col-2 {
+        flex: 0 0 50%;
+        max-width: 50%;
+        margin-bottom: 0;
+    }
+}
+
+/* --- 4. Footer --- */
+.footer__grid { display: grid; gap: 2rem; grid-template-columns: 1fr; }
+@media (min-width: 600px) { .footer__grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1024px) { .footer__grid { grid-template-columns: 1.5fr 1fr 1fr 1fr; } }
+
+/* --- 5. Páginas & Secciones --- */
+/* Nuestra Historia (Home) */
+.about-grid { display: grid; gap: 2rem; grid-template-columns: 1fr; }
+@media (min-width: 992px) { .about-grid { grid-template-columns: 1fr 1fr; align-items: center; } }
+
+/* Página de Contacto */
+.contact-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: var(--space-3xl);
+    margin-top: var(--space-3xl);
+    align-items: start;
+}
+
+.catalog-layout {
+    display: flex;
+    gap: 2rem;
+}
+
+.catalog-sidebar {
+    width: 25%;
+    position: sticky;
+    top: var(--space-lg);
+}
+
+.catalog-main {
+    width: 75%;
+}
